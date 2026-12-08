@@ -1,0 +1,238 @@
+{
+  "name": "Daily Morning Intelligence Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "d982fad2-62d0-47c6-9f7a-8d1c52024642",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        256,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://techcrunch.com/feed/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e60705a4-d535-45cd-9fc8-0de316bd742c",
+      "name": "Fetch TechCrunch Feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        496,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "ef7eba9b-c203-4fa1-8d04-129fb481bb22",
+      "name": "XML to JSON",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        736,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.first().json?.rss?.channel?.item || [];\nreturn items.slice(0, 12).map(article => ({\n  json: {\n    title: article.title,\n    link: article.link,\n    summary: (article.description || '').replace(/<[^>]*>?/gm, '').slice(0, 300)\n  }\n}));"
+      },
+      "id": "948d923b-cd4f-4359-8d7f-728051108e7a",
+      "name": "Extract Top Articles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const articles = $input.all().map((item, i) => `${i + 1}. ${item.json.title}: ${item.json.summary}`).join('\\n');\nreturn [{ json: { digestInput: articles } }];"
+      },
+      "id": "a46c2142-9d98-4ec9-b668-8bb7e3309822",
+      "name": "Prepare Digest Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Group these news items into 3 to 4 logical categories (such as Artificial Intelligence, Global Tech & Markets, Startups & Business, Security & Policy). Format ONLY as raw HTML fragments (no <html>, <body>, or ```html blocks) matching this exact structure:\n\n<p style=\"font-weight: 700; color: #111827; font-size: 13px; margin: 18px 0 6px 0;\">Category Name</p>\n<p style=\"margin: 0 0 10px 0; color: #374151; font-size: 13px; line-height: 1.55;\">* <b>Headline:</b> 2-3 sentence concise executive summary.</p>\n\nDo NOT use Markdown (# or **). Use the exact '* <b>Headline:</b> summary' format inside <p> tags for every news item.\n\nNews Items:\n{{ $json.digestInput }}"
+      },
+      "id": "6e53b25a-623b-49e1-9190-6c464680ff04",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        1488,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "7bb23133-3729-415a-8b95-27ed7149698d",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1536,
+        64
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "7Cx5Mm70naGTutc9",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "wardahamir1212@gmail.com",
+        "subject": "=🌅 Daily Morning Intelligence Digest - {{ $now.format('MMMM d, yyyy') }}",
+        "message": "=<div style=\"background-color: #f3f4f6; padding: 32px 16px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;\">\n  <div style=\"max-width: 620px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; padding: 28px 32px; border: 1px solid #e5e7eb;\">\n    <h2 style=\"margin: 0 0 14px 0; padding-bottom: 12px; border-bottom: 1px solid #e5e7eb; color: #1d4ed8; font-size: 20px; font-weight: 700;\">🌅 Daily Morning Intelligence Digest</h2>\n    <p style=\"margin: 0 0 14px 0; color: #6b7280; font-size: 12px;\">Generated on {{ $now.format('cccc, MMMM d, yyyy') }}</p>\n    <p style=\"margin: 0 0 18px 0; color: #111827; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;\">MORNING INTELLIGENCE BRIEFING: {{ $now.format('MMMM d, yyyy').toUpperCase() }}</p>\n    {{ $json.text.replace(/```html|```/g, '') }}\n  </div>\n</div>",
+        "options": {}
+      },
+      "id": "eea90ead-308d-4c47-9fbd-b8c421842016",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1840,
+        -160
+      ],
+      "webhookId": "fafc0dc3-edbf-4d56-93b7-498e8994b8f0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "kJeDcrYSfaEcxhQ7",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch TechCrunch Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch TechCrunch Feed": {
+      "main": [
+        [
+          {
+            "node": "XML to JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "XML to JSON": {
+      "main": [
+        [
+          {
+            "node": "Extract Top Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Top Articles": {
+      "main": [
+        [
+          {
+            "node": "Prepare Digest Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Digest Prompt": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "f15ec9d4-5764-491c-b1fe-dd72a22b307c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cc1111900a916b990f6742655a9c60b389c9b2c7b9afba0ade5b2259bb158bd7"
+  },
+  "nodeGroups": [],
+  "id": "33ryyPAOsadwOpeW",
+  "tags": []
+}
